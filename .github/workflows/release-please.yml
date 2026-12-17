@@ -21,6 +21,13 @@ jobs:
         id: release
         with:
           release-type: node
+          # GitHub holds the pull_request CI run for a PR created with
+          # GITHUB_TOKEN in an approval-required state (it is reported as
+          # failed when the PR merges, because nothing approves it). A
+          # fine-grained PAT in RELEASE_PLEASE_TOKEN makes the release PR
+          # trigger CI normally; without the secret this falls back to
+          # GITHUB_TOKEN and the release PRs stay CI-less until approved.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
 
   publish:
     needs: release-please

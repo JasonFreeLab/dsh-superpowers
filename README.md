@@ -134,6 +134,10 @@ npm test             # comprehensive (content hygiene + real SkillRegistry)
 npm run verify       # structural + runtime smoke
 ```
 
+### Release CI
+
+Release PRs created with the default `GITHUB_TOKEN` do not start CI: GitHub holds that `pull_request` run in an approval-required state and reports it as failed when the PR merges. Add a fine-grained personal access token with `Contents` and `Pull requests` write access as the `RELEASE_PLEASE_TOKEN` repository secret; the release-please workflow then uses it and release PRs run CI normally. Without the secret, release PRs rely on the publish job's `npm test` / `verify` and the CI run after merge.
+
 ## Contributing
 
 Issues and pull requests are welcome. The upstream methodology lives in [obra/superpowers](https://github.com/obra/superpowers).

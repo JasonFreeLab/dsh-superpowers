@@ -134,6 +134,10 @@ npm test             # 全面测试（内容卫生 + 真实 SkillRegistry）
 npm run verify       # 结构校验 + 运行时冒烟
 ```
 
+### 发布 PR 的 CI
+
+用默认 `GITHUB_TOKEN` 创建的发布 PR 不会自动运行 CI：GitHub 会把其 `pull_request` 运行置为“等待批准”，并在 PR 合并时报告为失败。请在仓库 Secrets 中添加一个具有 `Contents` 与 `Pull requests` 写权限的 fine-grained PAT，命名为 `RELEASE_PLEASE_TOKEN`；release-please 工作流会自动使用它，发布 PR 即可正常跑 CI。未配置该 secret 时，发布 PR 依赖发布任务里的 `npm test` / `verify` 以及合并后的 CI。
+
 ## 贡献
 
 欢迎提交 Issue / PR。上游方法论见 [obra/superpowers](https://github.com/obra/superpowers)。
