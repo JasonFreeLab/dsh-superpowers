@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.5.0...v0.5.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **docs:** explain the skill base directory placeholder in SDD references ([5bfa9c8](https://github.com/JasonFreeLab/dsh-superpowers/commit/5bfa9c83e47bccd833804b9b465f77d4796f3043))
+
 ## [0.5.0](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.4.0...v0.5.0) (2026-12-17)
 
 
