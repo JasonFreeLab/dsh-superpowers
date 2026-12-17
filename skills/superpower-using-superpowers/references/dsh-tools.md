@@ -22,7 +22,9 @@ e.g. `/superpower-brainstorming`.
 | TodoWrite | `todo_write` (send the ENTIRE list every call) |
 | Task (spawn subagent) | `subagent` (background by default; `run_in_background:false` waits); optional `name` |
 | Task (context-inheriting subagent) | `subagent_fork` |
-| Task control (list / message / interrupt) | `list_agents` / `send_message` / `interrupt_agent` |
+| Task control (list / message / interrupt / wait) | `list_agents` / `send_message` / `interrupt_agent` / `wait_agent` |
+| Independent session control | `session_send_message` (only when the user explicitly asks to message another session) |
+| Worktree | `enter_worktree` / `exit_worktree` (experimental worktree bundle; else `git worktree`) |
 | ExitPlanMode | `exit_plan_mode` |
 | AskUserQuestion | `ask_user_question` |
 | WebFetch | `web_fetch` |
@@ -30,19 +32,26 @@ e.g. `/superpower-brainstorming`.
 | Present a file/deliverable to the user | `present` |
 | Read an image file | `read_image` |
 | Search session history | `session_search` / `session_trace` / `session_event_search` / `session_event_read` / `session_event_trace` |
+| Timeline (task tree) | `timeline_tree` / `timeline_tasks` / `timeline_read` / `timeline_pull` / `timeline_reply` |
 | Run a task to completion in one context | `ralph` (DSH task-completion loop) |
-| Working directory | `working_directory` |
+| Persistent terminal | `terminal_open` / `terminal_send` / `terminal_read` / `terminal_list` / `terminal_signal` / `terminal_close` (terminal bundle) |
+| Inspect Host plugins/services/tools | `cordis_inspect` |
+| Background job monitor | `job_output` / `job_list` / `job_kill` |
+| Machine selection (execution host) | `list_host` |
 | NotebookEdit | n/a (use read/write/edit) |
 | background Bash | `bash` with `run_in_background:true`, collect via `job_output` / `job_list` / `job_kill` |
 | load a skill (/skill or Skills tool) | `skill` tool (model); `/name` gesture (user) |
 
 > `read_page` (an older DSH mapping name) no longer exists; the page/URL
 > fetch tool is `web_fetch`.
+> `working_directory` was removed in DSH 0.2.2-rc.3; only Host operations move
+> a Session's directory. `create_worktree` was replaced by `enter_worktree`.
 
-## DSH 0.2.2-rc.4 notes
+## DSH 0.3.0-rc.3 notes
 
 - **Subagents are addressed by name.** `subagent` / `subagent_fork` accept an
   optional `name` and return `started subagent <name>`; `list_agents` returns
+  shared capacity `{ running, limit, agents }` where each member is
   `{ name, status, description? }`. Continue with
   `send_message({ agent, message })` and stop with
   `interrupt_agent({ agent })` — `agent_id` no longer validates.
@@ -51,6 +60,9 @@ e.g. `/superpower-brainstorming`.
   messaging, discovery, and runtime-context waiting still work.
 - **Ordinary forks are independent.** They carry no `parentSession` and are
   not subagents; use `origin === "subagent"` to recognize delegated sessions.
+- **`apply_patch` is on by default** wherever `edit` is available (0.2.3-alpha.2).
+- **Inspection is one tool.** `cordis_inspect` replaces the older
+  `cordis_inspect_list` / `cordis_inspect_query` pair.
 
 ## DSH-Only Capabilities Usable by the Methodology
 
@@ -60,8 +72,9 @@ e.g. `/superpower-brainstorming`.
   argument and the child inherits the session route. When the host enables
   them, the tools accept `provider` + `model` (and `reasoning_effort`; an
   effort-only override is rejected), discovered with `list_subagent_models`.
-- `list_agents` / `send_message` / `interrupt_agent` — reconcile live children,
-  continue a settled child's conversation, or stop one
+- `list_agents` / `send_message` / `interrupt_agent` / `wait_agent` — reconcile
+  live children, continue a settled child's conversation, wait for input, or
+  stop one
 - `workflow` — scripted multi-agent orchestration: `agent(prompt, { schema })`
   for schema-validated results, plus `pipeline` and `parallel`. This is the DSH
   path for structured subagent findings and for deterministic fan-out.
@@ -69,9 +82,16 @@ e.g. `/superpower-brainstorming`.
 - `todo_write` — task tracking (send the ENTIRE list every call)
 - `create_goal` / `get_goal` / `update_goal` — persisted long-running goals
   that keep the session working across automatic continuation rounds
+- `timeline_tree` / `timeline_tasks` / `timeline_read` / `timeline_pull` /
+  `timeline_reply` — the shared task tree for a goal's planned work
+- `enter_worktree` / `exit_worktree` — create or enter an isolated worktree
+  and return to the source checkout (experimental worktree bundle)
+- `terminal_open` and friends — persistent terminals the user can watch
 - `ralph` — run a task to completion within one context, for work that would
   otherwise need repeated turns
 - `session_search` and friends — query prior sessions and events as evidence
+- `session_send_message` — message an independent session (only when the user
+  explicitly asks)
 - `exit_plan_mode` — plan-mode approval
 - `present` — declare existing files as deliverables with an open/preview card
 - `read_image` — read PNG/JPEG/WebP/GIF images directly

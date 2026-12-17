@@ -73,6 +73,8 @@ without repeating it.
 # across turns, then read $STATE_DIR/server-info on the next turn for the URL and port.
 ```
 
+**Cursor:** Cursor reaps detached processes, so the server has to keep running in the foreground. Upstream's launch script auto-detects Cursor and switches to foreground mode. When running your own server via `bash` inside Cursor, set `block_until_ms: 0` on the Shell tool call so the server survives across turns, then read `<project>/.superpowers/brainstorm/<session>/state/server-info` on the next turn (or capture the `server-started` JSON if already emitted) for `url`, `screen_dir`, and `state_dir`.
+
 If the URL is unreachable from your browser (common in remote/containerized setups), bind a non-loopback host:
 
 ```bash
@@ -185,6 +187,8 @@ The frame template provides these CSS classes for your content:
 </div>
 ```
 
+`.card-image` stacks children vertically (`min-height: 140px`) so multi-part mockups (e.g. `.mock-nav` + `.mock-content`) don't clip horizontally, while direct `img` and `svg` children stay centered.
+
 ### Mockup container
 
 ```html
@@ -267,6 +271,13 @@ If `$STATE_DIR/events` doesn't exist, the user didn't interact with the browser 
 
 > **Note:** DSH does not bundle `scripts/stop-server.sh`; stop your own server
 > (e.g. `job_kill` the background `bash` job that runs it).
+
+If your own server has a stop command, pass it the session directory (the parent of `state_dir` from `server-info`):
+
+```bash
+# Pass the session directory (the parent of state_dir from server-info):
+bash /path/to/your-stop-server.sh /path/to/project/.superpowers/brainstorm/12345-1706000000
+```
 
 If the session used `--project-dir`, mockup files persist in `.superpowers/brainstorm/` for later reference. Only `/tmp` sessions get deleted on stop.
 

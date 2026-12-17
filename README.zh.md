@@ -6,7 +6,7 @@
 
 [obra/superpowers](https://github.com/obra/superpowers) 的 [DSH](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek Harness）移植版 —— 把完整的多智能体软件开发方法论以**原生 DSH 技能**形式开箱即用。
 
-> 移植自上游 [obra/superpowers](https://github.com/obra/superpowers)（v7.0.2，作者 Jesse Vincent / Prime Radiant），面向 DSH 0.2.2-rc.4。技能内容直接取自上游，并映射到 DSH 工具集。
+> 移植自上游 [obra/superpowers](https://github.com/obra/superpowers)（v7.1.0，作者 Jesse Vincent / Prime Radiant），面向 DSH 0.3.0-rc.3。技能内容直接取自上游，并映射到 DSH 工具集。
 
 ## 目录
 
@@ -30,7 +30,7 @@
 
 ## 安装
 
-以主工作台 `web` 为例（其它 profile 改 `--profile`）。前置：`Node >= 24.9`（DSH 0.2.1+ 不再支持 Node 22）、`pnpm >= 9`、DSH `0.2.2-rc.4`（`package.json` 的 `engines.dsh` 已限定支持范围）。
+以主工作台 `web` 为例（其它 profile 改 `--profile`）。前置：`Node >= 24.22.3`（或 `>= 26.13.1`，DSH 0.2.3+ 的要求）、`pnpm >= 9`、DSH `0.3.0-rc.3`（`package.json` 的 `engines.dsh` 已限定支持范围）。
 
 ```sh
 # 从 npm 安装（推荐）
@@ -98,22 +98,26 @@ obra 原文引用的是 Claude Code 工具，本包已映射到 DSH 工具（详
 | Claude Code | DSH |
 | --- | --- |
 | Bash | `bash` |
-| Read / Write / Edit | `read` / `write` / `edit` |
+| Read / Write / Edit `/` 多文件补丁 | `read` / `write` / `edit` / `apply_patch` |
 | Glob / Grep | `glob` / `grep` |
 | TodoWrite | `todo_write` |
-| Task（子代理） | `subagent` / `subagent_fork` |
+| Task（子代理） | `subagent` / `subagent_fork`（用 `name` 寻址；`list_agents` / `send_message` / `wait_agent`） |
+| 工作树 | `enter_worktree` / `exit_worktree`（实验性 worktree bundle） |
 | ExitPlanMode | `exit_plan_mode` |
 | AskUserQuestion | `ask_user_question` |
 | WebFetch / WebSearch | `web_fetch` / `web_search` |
 | 呈现交付物 | `present` |
 | 读取图片 | `read_image` |
+| 检查宿主插件/工具 | `cordis_inspect` |
+| 持久终端 | `terminal_open` / `terminal_send` / `terminal_read` |
+| 任务树 | `timeline_tree` / `timeline_tasks` / `timeline_pull` |
 | 加载技能 | `skill` 工具 / `/name` 手势 |
 
 ## 目录结构
 
 ```
 src/superpowers.ts       # SkillProvider（rank 550），惰性加载 SKILL.md 正文
-skills/                  # 15 个技能（英文，含 references/）
+skills/                  # 15 个技能（英文，含 references/ 与随附脚本）
 lib/                     # 构建产物（已提交，GitHub 直装零构建）
 scripts/                 # test.mjs + verify.mjs
 cordis.patch.yml         # bundle patch

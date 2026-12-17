@@ -21,6 +21,10 @@ the final reviewer is the second pair of eyes.
 prove each step with a test you watched fail and then pass, and leave a
 record that survives your own forgetting.
 
+**Never on main:** if you are on `main` or `master`, your first action is
+to create a branch for this plan (see Setup). No commit of this plan lands
+on main unless your human partner explicitly asked for main.
+
 **Narration:** between tool calls, narrate at most one short line — the
 ledger and the tool results carry the record.
 
@@ -114,6 +118,16 @@ superpower-using-git-worktrees (loaded via the `skill` tool) to create one
 or verify the existing one. Never start implementation on a main/master
 branch without your human partner's explicit consent.
 
+**Branch before your first edit.** Run `git branch --show-current`. If it
+prints `main` or `master`, create a branch for this plan before touching
+any file (a worktree via superpower-using-git-worktrees, or at least
+`git switch -c <plan-file-basename>`), and make every commit there. This
+is not a stop: it needs no permission, so do it and keep going. Commit on
+main only when your human partner has said in so many words to work on
+main. "Execute the plan", "implement it" and "go ahead" are requests to do
+the work, not consent to put it on main. Name the branch in your final
+message.
+
 Conversation memory does not survive compaction. An inline executor that
 loses its place re-implements tasks whose commits already exist — the same
 failure as a controller re-dispatching them, paid for in your own context.
@@ -124,53 +138,33 @@ The workspace and ledger are shared with superpower-subagent-driven-development
 — same directory, same format — so a plan can change executors mid-flight
 and the new one resumes from the same ledger.
 
-All bookkeeping in this skill is done with inline `bash` equivalents because
-DSH does not bundle the upstream helper scripts. Run the snippets below
-through the `bash` tool (or do the same steps with `read`/`write`/`edit`).
-
-**Repository:** every helper runs from inside the git working tree you are
-executing in, and the plan path never picks the repository. An executor in a
-linked worktree may hold an absolute plan path in the main checkout, but its
-workspace and commits belong to the worktree; a caller outside any repository
-would otherwise act on whichever checkout the plan path points into. Resolve
-the repository from the current directory and require a commit:
-
-```bash
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-```
+This port bundles the upstream helper scripts: this skill's `scripts/`
+(`task-start`, `task-done`) and the shared
+`../superpower-subagent-driven-development/scripts/` (`sdd-repo`,
+`sdd-workspace`, `task-brief`, `review-package`). Run them through `bash`
+by their absolute paths, from the git working tree you are executing in.
+DSH reports this skill's base directory in `<skill_resources>` when the
+skill loads; resolve `scripts/...` against it — the Bash tool's working
+directory is the repository, not this skill's directory. Every helper
+resolves the repository from your current directory, never from the plan
+path: an executor in a linked worktree may hold an absolute plan path in
+the main checkout, but its workspace and commits belong to the worktree.
+They refuse to run outside a git working tree, or in one with no commit
+yet.
 
 ### Resolve the workspace (shared helper)
 
-```bash
-# plan=PLAN_FILE; prints this plan's git-ignored workspace directory.
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-base="$root/.superpowers/sdd"
-slug="$(basename "$plan" .md)"
-plan_dir="$(CDPATH= cd -- "$(dirname "$plan")" && pwd -P)"
-plan_abs="$plan_dir/$(basename "$plan")"
-case "$plan_abs" in "$root"/*) plan_id="${plan_abs#"$root"/}" ;; *) plan_id="$plan_abs" ;; esac
-owns() { # $1 = candidate dir; a plan-path marker settles ownership
-  if [ -e "$1/plan-path" ]; then [ "$(cat "$1/plan-path")" = "$plan_id" ]
-  else mkdir -p "$1"; printf '%s\n' "$plan_id" > "$1/plan-path"; fi
-}
-dir="$base/$slug"
-if ! owns "$dir"; then
-  parent="$(basename "$plan_dir")"; dir="$base/$slug-$parent"
-  if ! owns "$dir"; then n=2; while ! owns "$base/$slug-$parent-$n"; do n=$((n+1)); done; dir="$base/$slug-$parent-$n"; fi
-fi
-[ -e "$base/.gitignore" ] || printf '*\n' > "$base/.gitignore"
-printf '%s\n' "$dir"
-```
-
-This mirrors the upstream `sdd-workspace` helper, including its collision
-rule: two plans whose filenames match (`docs/alpha/plan.md` vs
-`docs/beta/plan.md`) get separate directories, each recording its owning
-plan in a `plan-path` marker. A marker-less workspace predates the marker
-scheme and is adopted by the first plan to claim it. The `.gitignore` is
-created only when absent, so a repo that commits its own ignore file keeps
-it.
+Run `bash <base>/../superpower-subagent-driven-development/scripts/sdd-workspace PLAN_FILE`
+by its absolute path, from the working tree you are executing in. It
+prints the plan's git-ignored directory
+(`<repo-root>/.superpowers/sdd/<plan-basename>/`), home to every artifact
+for THIS plan: ledger, briefs, reports, review packages. Two plans whose
+filenames match get separate directories, each recording its owning plan
+in a `plan-path` marker; a marker-less workspace is adopted by the first
+plan to claim it, and a plan deleted after claiming its workspace still
+resolves it. The `.gitignore` is created only when absent, so a repo that
+commits its own ignore file keeps it. Another plan's directory is never
+yours to read or write.
 
 - Check for this plan's ledger at `<workspace>/progress.md`. If its first
   line names your plan file, tasks with a `Task <N>: complete` line are
@@ -182,7 +176,8 @@ it.
 - Create the ledger with its identity as the first line:
   `# SDD ledger — plan: <plan file path>`.
 - `git clean -fdx` will destroy the workspace (it's git-ignored scratch);
-  if that happens, recover from `git log`.
+  if that happens, recover the completed tasks from `git log`. Rulings and
+  deferred minors are not in git: they are lost.
 
 Read the plan once, note its context and Global Constraints, and create a
 todo per task. If the plan names a Spec, read that too: the spec is the
@@ -213,59 +208,11 @@ in the workspace and read its tail; read a brief, not the whole plan.
 
 ### 1. Take the task
 
-Run this inline `task-start` helper — it resolves the repository, extracts the
-brief, and records BASE in one call. Run it from the working tree you are
-executing in; the plan path never picks the repository:
-
-```bash
-# plan=PLAN_FILE; n=TASK_NUMBER; workspace=<from Setup>
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-out="$workspace/task-$n-brief.md"
-rc=0
-TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
-  /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
-  infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
-  !infence && /^#+[ \t]+Task[ \t]/ {
-    id = $0
-    sub(/^#+[ \t]+Task[ \t]+/, "", id)
-    if (match(id, /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*/) && substr(id, 1, RLENGTH) ~ /[0-9]/) {
-      tasks++
-      id = substr(id, 1, RLENGTH)
-      match($0, /^#+/)
-      subtask = intask && RLENGTH > level && substr(id, 1, length(n)) == n \
-        && substr(id, length(n) + 1, 1) ~ /[A-Za-z.]/
-      if (!subtask) {
-        intask = (id == n)
-        level = RLENGTH
-      }
-    }
-  }
-  !infence && /^#+[ \t]+[^ \t]+[ \t]+[A-Za-z0-9.]*[0-9]/ && shaped < 5 { shaped_heading[++shaped] = $0 }
-  intask { print; found = 1 }
-  END {
-    where = "the code fence opened at line " fence_line " of " ENVIRON["TASK_BRIEF_PLAN"] " never closes"
-    if (infence && hidden && (intask || !found)) {
-      print "task-brief: " where ", so no Task heading after it can be seen; close that fence in the plan and rerun" | "cat >&2"
-      if (intask) exit 4
-    } else if (infence && intask) {
-      print "task-brief: warning: " where "; it hides no Task heading, so this brief is complete" | "cat >&2"
-    }
-    if (!tasks && shaped && !(infence && hidden)) {
-      print "task-brief: no task headings found. Task headings must use the English word \"Task\" (\"### Task 1: ...\"), even when the rest of the plan is in another language. Headings shaped like tasks:" | "cat >&2"
-      for (i = 1; i <= shaped; i++) print "  " shaped_heading[i] | "cat >&2"
-    }
-  }
-' "$plan" > "$out" || rc=$?
-[ "$rc" -eq 0 ] || { rm -f "$out"; exit "$rc"; }
-[ -s "$out" ] || { echo "task ${n} not found in ${plan} (no heading matching \"Task ${n}\")" >&2; exit 2; }
-echo "brief: $out"
-echo "base: $(git -C "$root" rev-parse --verify HEAD)"
-```
-
-The awk refuses a brief whose closing fence is missing (exit 4) rather than
-running the task through later tasks, and accepts task IDs like `3`, `6b`,
-`A1`, and `2.1`.
+Run this skill's `bash <base>/scripts/task-start PLAN_FILE N` by its
+absolute path, from the working tree you're executing in. It prints the
+brief path and BASE (the commit the task's range is cut from) in one call.
+The brief opens with the plan header, whose Global Constraints bind every
+task, then the task's full text.
 
 Read the brief for every task, including ones you remember from setup:
 what you remember is a summary, the brief has the exact values,
@@ -308,7 +255,8 @@ in this session — not inferred from the diff looking right:
 - Every test the brief names exists and ran in this task, and you read
   the output.
 - The final test run for the task passed — `task-done` is that run, and
-  it writes the command and result into the ledger line.
+  it writes the command, exit status, summary line, and log filename into
+  the ledger line.
 - Every `Expected:` line in the brief was compared against real output.
 - Every deviation from the brief has a `Ruling:` line in the ledger.
 
@@ -317,61 +265,31 @@ the claim. If any item is missing, the task is not complete: finish it.
 
 ### 4. Complete the task
 
-Run this inline `task-done` helper with the test command the brief names
-for the whole task. It runs the tests, keeps the full output in the
-workspace, prints the tail, and — only if they pass — appends the
-completion line to the ledger:
+Run this skill's `bash <base>/scripts/task-done PLAN_FILE N BASE -- <test command>`
+by its absolute path, from the working tree you're executing in, with the
+test command the brief names for the whole task. It runs the tests, keeps
+the full output in the workspace, prints the tail, and — only if they pass
+— appends the completion line to the ledger:
 
-```bash
-# plan=PLAN_FILE; n=TASK_NUMBER; base=BASE_SHA; workspace=<from Setup>.
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet "$base" >/dev/null || { echo "bad BASE: $base" >&2; exit 2; }
-# Set cmd to the whole-task test command the brief names, then run this block.
-cmd=(npm test -- hooks)          # <-- substitute the brief's test command
-log="$workspace/task-$n-tests.log"
-"${cmd[@]}" > "$log" 2>&1; rc=$?
-tail -n 5 "$log"
-if [ "$rc" -eq 0 ]; then
-  ledger="$workspace/progress.md"
-  [ -f "$ledger" ] || printf '# SDD ledger — plan: %s\n' "$plan" > "$ledger"
-  last=$(grep -v '^[[:space:]]*$' "$log" | tail -n 1) || last="(no output)"
-  printf 'Task %s: complete (commits %s..%s, tests: %s → %s)\n' \
-    "$n" "$(git -C "$root" rev-parse --short=7 "$base")" "$(git -C "$root" rev-parse --short=7 HEAD)" \
-    "${cmd[*]}" "$last" >> "$ledger"
-fi
-exit "$rc"
-```
+`Task <N>: complete (commits <base7>..<head7>, tests: <command> → exit 0 — <last line> (log: task-<N>-tests.log))`
 
-The ledger line reads
-`Task <N>: complete (commits <base7>..<head7>, tests: <command> → <result>)`.
 A failing run records nothing; the task is not complete. When it records,
 mark the todo complete and take the next task.
 
 ## Final Review
 
-Generate the review package with the inline `review-package` helper shared
-with superpower-subagent-driven-development (MERGE_BASE = the commit the
-branch started from, e.g. `git merge-base main HEAD`). Run it from the
-working tree you are executing in. It refuses empty or non-descendant ranges
-(exit 3) so a wrong-branch HEAD cannot produce a "clean" review of nothing:
+Before the review package, finish the plan's closing sections. The last
+task's brief ends at the first plan-level heading after it (`task-brief`
+names it), so nothing from there on is in any brief. Read those sections
+and run every check they name, comparing each `Expected:` line; fix any
+failure like a failing step before building the package. Plan-authoring
+notes (self-review, execution handoff) are not steps.
 
-```bash
-# plan=PLAN_FILE; base=MERGE_BASE; head=HEAD; workspace=<from Setup>
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet "$base" >/dev/null || { echo "bad BASE: $base" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet "$head" >/dev/null || { echo "bad HEAD: $head" >&2; exit 2; }
-git -C "$root" merge-base --is-ancestor "$base" "$head" || { echo "HEAD is not a descendant of BASE: ${base}..${head}" >&2; exit 3; }
-[ "$(git -C "$root" rev-list --count "${base}..${head}")" -gt 0 ] || { echo "empty commit range: ${base}..${head}" >&2; exit 3; }
-out="$workspace/review-$(git -C "$root" rev-parse --short "$base")..$(git -C "$root" rev-parse --short "$head").diff"
-{ echo "# Review package: ${base}..${head}"; echo
-  echo "## Commits"; git -C "$root" log --oneline "${base}..${head}"; echo
-  echo "## Files changed"; git -C "$root" diff --stat "${base}..${head}"; echo
-  echo "## Diff"; git -C "$root" diff -U10 "${base}..${head}"; } > "$out"
-echo "wrote ${out}: $(git -C "$root" rev-list --count "${base}..${head}") commit(s), $(wc -c < "$out" | tr -d ' ') bytes"
-```
+Run `bash <base>/../superpower-subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`
+by its absolute path, from the working tree you're executing in (MERGE_BASE = the commit the branch started from, e.g.
+`git merge-base main HEAD`) and review from the file it prints. It
+refuses empty or non-descendant ranges
+(exit 3) so a wrong-branch HEAD cannot produce a "clean" review of nothing.
 
 Review from the file it prints.
 
@@ -384,7 +302,8 @@ section verbatim if it has one (the input classes and failure modes the
 plan's tests do not exercise — the reviewer checks each deliberately), and
 a pointer to the ledger's `Ruling:` lines so it can weigh the calls you
 made. Specify the model explicitly where the platform allows it: when the
-host enables DSH child model selection (`modelSelectionSettings`), pass
+  host enables DSH child model selection (`modelSelection` with
+  `modelDiscovery`), pass
 `provider` + `model` to `subagent` after discovering routes with
 `list_subagent_models`; otherwise use the `workflow` tool's `agent()`
 `provider`/`model` overrides or session configuration. An omitted model
@@ -461,4 +380,4 @@ Use superpower-finishing-a-development-branch.
 | "The reviewer said Minor, so it's Minor" | The label graded the spec's silence. Grade what the person gets. Re-grade, then gate. |
 | "The fix is obvious, no need for a failing test first" | The failing test is the only proof the finding was real and is now gone. Without it you have a diff and a hope. |
 | "I'll fix the minors too while I'm in there" | Every minor you fix is a test, a fix, and a suite run your partner did not ask for. Ledger them; your partner decides. |
-
+| "They said implement it, and the repo is on main, so main is fine" | The request is to do the work, not where to put it. Branch first; they merge when they're ready. |

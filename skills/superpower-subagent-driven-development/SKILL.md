@@ -105,69 +105,35 @@ superpower-using-git-worktrees (load it via the `skill` tool) to create one
 or verify the existing one. Never start implementation on a main/master
 branch without your human partner's explicit consent.
 
+Before you dispatch Task 1, read
+[references/branch-guard.md](references/branch-guard.md) and follow it.
+
 Conversation memory does not survive compaction. In real sessions,
 controllers that lost their place have re-dispatched entire completed task
 sequences — the single most expensive failure observed. Track progress in
 a ledger file, not only in todos.
 
-This port bundles no `scripts/` directory: the upstream helpers
-(`scripts/sdd-repo`, `scripts/sdd-workspace`, `scripts/task-brief`, and
-`scripts/review-package`) are inlined below. Every helper starts by
-resolving the repository the same way: run it **from inside the git working
-tree you are executing in**, and never let the plan path pick the
-repository. An executor in a linked worktree commonly holds an absolute
-path to the plan in the main checkout, and its workspace and commits belong
-to the worktree it is working in; guessing a repository from the plan would
-silently act on the wrong checkout. The inline form of the
-`--with-commit` resolution, which every helper below opens with, is:
+This port bundles the upstream helper scripts under this skill's `scripts/`:
+`sdd-repo`, `sdd-workspace`, `task-brief`, and `review-package`. Run them
+through `bash` by their absolute paths, from the git working tree you are
+executing in. DSH reports this skill's base directory in `<skill_resources>`
+when the skill loads, so resolve `scripts/...` against it (the Bash tool's
+working directory is the repository, not this skill's directory). Every
+helper resolves the repository from your current directory, never from the
+plan path: an executor in a linked worktree commonly holds an absolute path
+to the plan in the main checkout, and its workspace and commits belong to
+the worktree it is working in. They refuse to run outside a git working
+tree, or in one with no commit yet.
 
-```bash
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-```
-
-**Workspace helper** (upstream `scripts/sdd-workspace`): run this by
-`bash` from the working tree you are executing in. It prints the plan's
-git-ignored directory under `<repo-root>/.superpowers/sdd/`, home to every
-artifact for THIS plan: ledger, briefs, reports, review packages.
-
-```bash
-# workspace: plan=PLAN_FILE; capture stdout as this plan's workspace directory.
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
-slug=$(basename "$plan" .md)
-[ -n "$slug" ] && [ "$slug" != "." ] && [ "$slug" != ".." ] \
-  || { echo "cannot derive a workspace name from: $plan" >&2; exit 2; }
-base="$root/.superpowers/sdd"
-plan_dir=$(CDPATH='' cd -- "$(dirname "$plan")" && pwd -P)
-plan_abs="$plan_dir/$(basename "$plan")"
-case "$plan_abs" in "$root"/*) plan_id=${plan_abs#"$root"/} ;; *) plan_id=$plan_abs ;; esac
-owns() { # $1 = candidate dir; a plan-path marker settles ownership
-  if [ -e "$1/plan-path" ]; then [ "$(cat "$1/plan-path")" = "$plan_id" ]
-  else mkdir -p "$1"; printf '%s\n' "$plan_id" > "$1/plan-path"; fi
-}
-dir="$base/$slug"
-if ! owns "$dir"; then
-  parent=$(basename "$plan_dir"); dir="$base/$slug-$parent"
-  if ! owns "$dir"; then
-    n=2
-    while ! owns "$base/$slug-$parent-$n"; do n=$((n + 1)); done
-    dir="$base/$slug-$parent-$n"
-  fi
-fi
-[ -e "$base/.gitignore" ] || printf '*\n' > "$base/.gitignore"
-printf '%s\n' "$dir"
-```
-
-This mirrors upstream's collision rule: two plans whose filenames match
-(`docs/alpha/plan.md` vs `docs/beta/plan.md`) get separate directories,
-each recording its owning plan in a `plan-path` marker. A workspace with
-no marker predates the marker scheme and is adopted by the first plan to
-claim it, so in-flight workspaces keep resolving. The `.gitignore` is
-created only when absent: a repo may commit its own ignore file here, and
-overwriting it would revert that on every run. Another plan's directory is
-never yours to read or write.
+- Each plan owns a workspace: at skill start, run
+  `bash <base>/scripts/sdd-workspace PLAN_FILE` by its absolute path, from
+  the working tree you're executing in — it prints the plan's git-ignored
+  directory (under `<repo-root>/.superpowers/sdd/`), home to every artifact
+  for THIS plan: ledger, briefs, reports, review packages. Two plans whose
+  filenames match get separate directories, each recording its owning plan
+  in a `plan-path` marker; a workspace with no marker is adopted by the
+  first plan to claim it. A plan deleted after claiming its workspace still
+  resolves it. Another plan's directory is never yours to read or write.
 
 - Check for this plan's ledger at `<workspace>/progress.md`. If one exists,
   read [references/resuming.md](references/resuming.md) before anything
@@ -178,7 +144,8 @@ never yours to read or write.
   when your context no longer remembers creating them. After compaction,
   trust the ledger and `git log` over your own recollection.
 - `git clean -fdx` will destroy the workspace (it's git-ignored scratch); if
-  that happens, recover from `git log`.
+  that happens, recover the completed tasks from `git log`. Rulings and
+  deferred minors are not in git: they are lost.
 
 Read the plan once, note its context and Global Constraints, and create a
 todo per task (via `todo_write`, sending the entire list every call). If the
@@ -260,6 +227,7 @@ all of a long wait's efficiency while guaranteeing a stuck or lost
 child is noticed within minutes, not at the end of the session. (DSH:
 `subagent` runs in the background by default and you are notified when a
 run settles; reconcile live children with `list_agents`, which returns
+shared capacity `{ running, limit, agents }` where each member is
 `{ name, status, description? }`. Never poll with short timeouts.)
 
 **DSH dispatch contract.** `subagent` and `subagent_fork` accept an optional
@@ -276,117 +244,44 @@ Ordinary session forks are independent: they do not carry
 `origin === 'subagent'`). That only matters here if you are resuming or
 forking, not for the normal dispatch loop.
 
-**Inline task-brief and review-package helpers** (upstream
-`scripts/task-brief` and `scripts/review-package`): both write to this
-plan's workspace, and both run from inside the working tree you are
-executing in, with `workspace` set from Setup.
+**Task brief and review package:** run the bundled helpers from the working
+tree you are executing in.
 
-Task brief — extract one task's full text into a file the implementer reads
-in one call, so the task text never has to pass through your context. The
-awk compares task IDs whole (`3`, `6b`, `A1`, `2.1`; never a regex), keeps
-deeper sub-tasks in their parent's brief (`### Task 7` keeps
-`#### Task 7a`), refuses (exit 4) when an unclosed code fence hides the
-requested task rather than letting the brief run on through later tasks,
-and prints the translated-heading hint when the plan has no English "Task"
-headings:
-
-```bash
-# task-brief: plan=PLAN_FILE; n=TASK_NUMBER; workspace=<from Setup>
-root=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$root" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $root" >&2; exit 2; }
-[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
-[ -n "${workspace:-}" ] && [ -d "$workspace" ] || { echo "workspace must be this plan's workspace directory (see Setup)" >&2; exit 2; }
-out="$workspace/task-${n}-brief.md"
-rc=0
-TASK_BRIEF_PLAN="$plan" awk -v n="$n" '
-  /^```/ { infence = !infence; if (infence) { fence_line = NR; hidden = 0 } }
-  infence && /^#+[ \t]+Task[ \t]/ { hidden = 1 }
-  !infence && /^#+[ \t]+Task[ \t]/ {
-    id = $0
-    sub(/^#+[ \t]+Task[ \t]+/, "", id)
-    if (match(id, /^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*/) && substr(id, 1, RLENGTH) ~ /[0-9]/) {
-      tasks++
-      id = substr(id, 1, RLENGTH)
-      match($0, /^#+/)
-      subtask = intask && RLENGTH > level && substr(id, 1, length(n)) == n \
-        && substr(id, length(n) + 1, 1) ~ /[A-Za-z.]/
-      if (!subtask) {
-        intask = (id == n)
-        level = RLENGTH
-      }
-    }
-  }
-  !infence && /^#+[ \t]+[^ \t]+[ \t]+[A-Za-z0-9.]*[0-9]/ && shaped < 5 { shaped_heading[++shaped] = $0 }
-  intask { print; found = 1 }
-  END {
-    where = "the code fence opened at line " fence_line " of " ENVIRON["TASK_BRIEF_PLAN"] " never closes"
-    if (infence && hidden && (intask || !found)) {
-      print "task-brief: " where ", so no Task heading after it can be seen; close that fence in the plan and rerun" | "cat >&2"
-      if (intask) exit 4
-    } else if (infence && intask) {
-      print "task-brief: warning: " where "; it hides no Task heading, so this brief is complete" | "cat >&2"
-    }
-    # An open fence that hid Task headings already explains why none were
-    # seen; the English-word hint would contradict it.
-    if (!tasks && shaped && !(infence && hidden)) {
-      print "task-brief: no task headings found. Task headings must use the English word \"Task\" (\"### Task 1: ...\"), even when the rest of the plan is in another language. Headings shaped like tasks:" | "cat >&2"
-      for (i = 1; i <= shaped; i++) print "  " shaped_heading[i] | "cat >&2"
-    }
-  }
-' "$plan" > "$out" || rc=$?
-if [ "$rc" -ne 0 ]; then
-  rm -f "$out"
-  exit "$rc"
-fi
-if [ ! -s "$out" ]; then
-  rm -f "$out"
-  echo "task ${n} not found in ${plan} (no heading matching 'Task ${n}')" >&2
-  exit 3
-fi
-echo "wrote ${out}: $(wc -l < "$out" | tr -d ' ') lines"
-```
-
-Review package — write the commit list, stat summary, and the net diff with
-extended context to one file the reviewer reads in a single call. Using the
-recorded per-task BASE (not `HEAD~1`) keeps multi-commit tasks intact. The
-output never enters your own context. The range guards reject an empty or
-non-descendant `BASE..HEAD` (exit 3), so an implementer that committed to
-the wrong branch cannot produce a "clean" review of nothing. Every git
-command runs as `git -C "$repo"`, against the working tree the helper
-resolved:
-
-```bash
-# review-package: plan=PLAN_FILE; base=BASE; head=HEAD; workspace=<from Setup>
-repo=$(git rev-parse --show-toplevel) || { echo "SDD helpers must run from inside the git working tree you're executing in" >&2; exit 2; }
-git -C "$repo" rev-parse --verify --quiet HEAD >/dev/null || { echo "SDD helpers need at least one commit in $repo" >&2; exit 2; }
-[ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
-[ -n "${workspace:-}" ] && [ -d "$workspace" ] || { echo "workspace must be this plan's workspace directory (see Setup)" >&2; exit 2; }
-git -C "$repo" rev-parse --verify --quiet "$base" >/dev/null || { echo "bad BASE: $base" >&2; exit 2; }
-git -C "$repo" rev-parse --verify --quiet "$head" >/dev/null || { echo "bad HEAD: $head" >&2; exit 2; }
-git -C "$repo" merge-base --is-ancestor "$base" "$head" || { echo "HEAD is not a descendant of BASE: ${base}..${head}" >&2; exit 3; }
-[ "$(git -C "$repo" rev-list --count "${base}..${head}")" -gt 0 ] || { echo "empty commit range: ${base}..${head}" >&2; exit 3; }
-out="$workspace/review-$(git -C "$repo" rev-parse --short "$base")..$(git -C "$repo" rev-parse --short "$head").diff"
-{ echo "# Review package: ${base}..${head}"; echo
-  echo "## Commits"; git -C "$repo" log --oneline "${base}..${head}"; echo
-  echo "## Files changed"; git -C "$repo" diff --stat "${base}..${head}"; echo
-  echo "## Diff"; git -C "$repo" diff -U10 "${base}..${head}"; } > "$out"
-echo "wrote ${out}: $(git -C "$repo" rev-list --count "${base}..${head}") commit(s), $(wc -c < "$out" | tr -d ' ') bytes"
-```
-
-A failed or empty brief is deleted rather than left behind: a later reader
-must never mistake a partial file for requirements, or an empty one for a
-task with no text. Likewise, a review package that fails a range guard is
-never written, so it is never dispatched.
+- **Task brief** — `bash <base>/scripts/task-brief PLAN_FILE N` extracts
+  one task's full text into a file the implementer reads in one call, so
+  the task text never has to pass through your context. The brief opens
+  with the plan header, whose Global Constraints bind every task: the
+  header stops before the first Task (or phase/chunk grouping) heading and
+  drops the controller-only `> **For agentic workers:**` blockquote. Task
+  IDs compare whole (`3`, `6b`, `A1`, `2.1`), deeper sub-tasks stay in
+  their parent's brief (`### Task 7` keeps `#### Task 7a`), and when the
+  requested task is the plan's last the brief ends at the next plan-level
+  heading (the helper names it on stderr). It refuses (exit 4) when an
+  unclosed code fence hides the requested task rather than letting the
+  brief run on through later tasks, prints the translated-heading hint
+  when the plan has no English "Task" headings, and leaves an existing
+  brief intact when a lookup fails. If the plan file was deleted after its
+  workspace was claimed, it serves the cached brief from that workspace.
+- **Review package** — `bash <base>/scripts/review-package PLAN_FILE BASE HEAD`
+  writes the commit list (full commit messages), stat summary, and the net
+  diff with extended context to one file the reviewer reads in a single
+  call. Using the recorded per-task BASE (not `HEAD~1`) keeps multi-commit
+  tasks intact, and both revisions must be commits. The output never enters
+  your own context. The range guards reject an empty or non-descendant
+  `BASE..HEAD` (exit 3), so an implementer that committed to the wrong
+  branch cannot produce a "clean" review of nothing. A deleted plan
+  resolves through its claimed workspace.
 
 ### 1. Dispatch the implementer
 
 Record BASE (`git rev-parse HEAD`) before dispatching — the review package
 and fix-round diffs need it.
 
-- **Task brief:** before dispatching an implementer, run the inline
-  task-brief helper above with `PLAN_FILE` and the task number — it
-  extracts the task's full text to a uniquely named file and prints the
-  path. Compose the dispatch so the brief stays the single source of
+- **Task brief:** before dispatching an implementer, run this skill's
+  `bash <base>/scripts/task-brief PLAN_FILE N` by its absolute path, from
+  the working tree you're executing in — it writes the plan header (whose
+  Global Constraints bind every task) and the task's full text to a
+  uniquely named file and prints the path. Compose the dispatch so the brief stays the single source of
   requirements. Your dispatch should contain: (1) one line on where this
   task fits in the project; (2) the brief path, introduced as "read this
   first — it is your requirements, with the exact values to use verbatim";
@@ -425,8 +320,9 @@ Template: [implementer-prompt.md](implementer-prompt.md)
 
 Implementer subagents report one of four statuses. Handle each appropriately:
 
-**DONE:** Generate the review package (run the inline review-package helper
-above with `BASE..HEAD`; it prints the unique file path it wrote; BASE is
+**DONE:** Generate the review package (`bash <base>/scripts/review-package
+PLAN_FILE BASE HEAD` by its absolute path, from the working tree you're
+executing in — it prints the unique file path it wrote; BASE is
 the commit you recorded before dispatching the implementer — never
 `HEAD~1`, which silently drops all but the last commit of a multi-commit
 task), then dispatch the task reviewer with the printed path.
@@ -447,9 +343,11 @@ report missing either verdict — spec compliance AND task quality are both
 required. Implementer self-review never replaces the task review; both are
 needed.
 
-- Hand the reviewer its diff as a file: run the inline review-package helper
-  above with `BASE..HEAD` and pass the reviewer the file path it prints (or,
-  without bash: `git log --oneline`, `git diff --stat`, and `git diff -U10`
+- Hand the reviewer its diff as a file: run this skill's
+  `bash <base>/scripts/review-package PLAN_FILE BASE HEAD` by its absolute
+  path, from the working tree you're executing in, and pass the reviewer
+  the file path it prints (or,
+  without bash: `git log`, `git diff --stat`, and `git diff -U10`
   for the range, redirected to one uniquely named file). The output never
   enters your own context, and the reviewer sees the commit list, stat
   summary, and full diff with context in one `read` call. Use the BASE you

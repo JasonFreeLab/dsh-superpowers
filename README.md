@@ -6,7 +6,7 @@ English | [中文](README.zh.md)
 
 A [DSH](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek Harness) port of [obra/superpowers](https://github.com/obra/superpowers) — the full multi-agent software-development methodology, available out of the box as native DSH skills.
 
-> Ported from upstream [obra/superpowers](https://github.com/obra/superpowers) (v7.0.2, by Jesse Vincent / Prime Radiant), targeting DSH 0.2.2-rc.4. Skill content is taken directly from upstream and mapped onto the DSH toolset.
+> Ported from upstream [obra/superpowers](https://github.com/obra/superpowers) (v7.1.0, by Jesse Vincent / Prime Radiant), targeting DSH 0.3.0-rc.3. Skill content is taken directly from upstream and mapped onto the DSH toolset.
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@ A [DSH](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek Harness) port
 
 ## Install
 
-Using the `web` profile as the example (change `--profile` for others). Requires `Node >= 24.9` (DSH 0.2.1+ dropped Node 22), `pnpm >= 9`, and DSH `0.2.2-rc.4` (`engines.dsh` in `package.json` pins the supported range).
+Using the `web` profile as the example (change `--profile` for others). Requires `Node >= 24.22.3` (or `>= 26.13.1`; DSH 0.2.3+ requires these), `pnpm >= 9`, and DSH `0.3.0-rc.3` (`engines.dsh` in `package.json` pins the supported range).
 
 ```sh
 # From npm (recommended)
@@ -98,22 +98,26 @@ Upstream references Claude Code tools; this package maps them onto DSH tools (se
 | Claude Code | DSH |
 | --- | --- |
 | Bash | `bash` |
-| Read / Write / Edit | `read` / `write` / `edit` |
+| Read / Write / Edit `/` multi-file patch | `read` / `write` / `edit` / `apply_patch` |
 | Glob / Grep | `glob` / `grep` |
 | TodoWrite | `todo_write` |
-| Task (subagent) | `subagent` / `subagent_fork` |
+| Task (subagent) | `subagent` / `subagent_fork` (`name` to address; `list_agents` / `send_message` / `wait_agent`) |
+| Worktree | `enter_worktree` / `exit_worktree` (experimental worktree bundle) |
 | ExitPlanMode | `exit_plan_mode` |
 | AskUserQuestion | `ask_user_question` |
 | WebFetch / WebSearch | `web_fetch` / `web_search` |
 | Present a deliverable | `present` |
 | Read an image | `read_image` |
+| Inspect Host plugins/tools | `cordis_inspect` |
+| Persistent terminal | `terminal_open` / `terminal_send` / `terminal_read` |
+| Timeline task tree | `timeline_tree` / `timeline_tasks` / `timeline_pull` |
 | Load a skill | `skill` tool / `/name` gesture |
 
 ## Layout
 
 ```
 src/superpowers.ts       # SkillProvider (rank 550), lazily loads SKILL.md bodies
-skills/                  # 15 skills (English, with references/)
+skills/                  # 15 skills (English; references/ and companion scripts/)
 lib/                     # build output (committed for zero-build installs)
 scripts/                 # test.mjs + verify.mjs
 cordis.patch.yml         # bundle patch
