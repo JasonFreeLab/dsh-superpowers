@@ -1,10 +1,10 @@
 name: Release
 
 on:
+  # Manual retry only. release-please publishes from release-please.yml when
+  # it reports release_created; its tag is created with RELEASE_PLEASE_TOKEN,
+  # so a tag trigger here would publish the same version a second time.
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   packages: write

@@ -138,6 +138,8 @@ npm run verify       # structural + runtime smoke
 
 Release PRs created with the default `GITHUB_TOKEN` do not start CI: GitHub holds that `pull_request` run in an approval-required state and reports it as failed when the PR merges. Add a fine-grained personal access token with `Contents` and `Pull requests` write access as the `RELEASE_PLEASE_TOKEN` repository secret; the release-please workflow then uses it and release PRs run CI normally. Without the secret, release PRs rely on the publish job's `npm test` / `verify` and the CI run after merge.
 
+`release.yml` is manual-only (`workflow_dispatch`) for retrying a failed publish; the normal path is the `publish` job in `release-please.yml`. A tag push must not trigger it, because the tag is created with `RELEASE_PLEASE_TOKEN` and would publish the same version twice.
+
 ## Contributing
 
 Issues and pull requests are welcome. The upstream methodology lives in [obra/superpowers](https://github.com/obra/superpowers).
