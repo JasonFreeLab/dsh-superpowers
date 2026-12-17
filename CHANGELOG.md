@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.4.0...v0.5.0) (2026-12-17)
+
+
+### Features
+
+* **skills:** upgrade to obra/superpowers v7.1.0 for DSH 0.3.0-rc.3 ([996b892](https://github.com/JasonFreeLab/dsh-superpowers/commit/996b8927ed6fa3cd59e6b062e22f4254801d8127))
+
 ## [0.4.0](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.3.1...v0.4.0) (2026-11-18)
 
 
