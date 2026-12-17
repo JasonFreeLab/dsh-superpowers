@@ -49,7 +49,9 @@ whole suite.
 **The re-review is scoped.** Run this skill's
 `bash <base>/scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute
 path, from the working tree you're executing in, where FIX_BASE is the head
-the previous review saw, and
+the previous review saw (`<base>` is this skill's base directory, the path
+DSH reports in `<skill_resources>`; see [SKILL.md](../SKILL.md)'s Setup),
+and
 dispatch [re-review-prompt.md](../re-review-prompt.md) with the findings
 list, the brief, the report file, and the printed diff path. The
 re-reviewer verdicts each finding ADDRESSED or NOT ADDRESSED and flags new

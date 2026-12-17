@@ -15,7 +15,9 @@ handoff) are not steps.
 The final whole-branch review gets a package too: run this skill's
 `bash <base>/scripts/review-package PLAN_FILE MERGE_BASE HEAD` by its absolute
 path, from the working tree you're executing in (MERGE_BASE = the commit the
-branch started from, e.g. `git merge-base main HEAD`) and include the
+branch started from, e.g. `git merge-base main HEAD`; `<base>` is this
+skill's base directory, the path DSH reports in `<skill_resources>`, see
+[SKILL.md](../SKILL.md)'s Setup) and include the
 printed path in the final review dispatch, so the final reviewer reads
 one file instead of re-deriving the branch diff with git commands. Dispatch
 on the most capable available model (see [SKILL.md](../SKILL.md)'s Model
@@ -31,7 +33,8 @@ Per-finding fixers each rebuild context and re-run suites; a real
 session's final-review fix wave cost more than all its tasks combined.
 Then run exactly one scoped re-review of the fix wave (this skill's
 `bash <base>/scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute
-path, from the working tree you're executing in, over the fix range,
+path, from the working tree you're executing in, `<base>` as above, over
+the fix range,
 [re-review-prompt.md](../re-review-prompt.md)).
 Adjudicate any residual findings as in the fix loop's breaker
 ([fix-loop.md](fix-loop.md)): park with rulings, or rule on the load-bearing
