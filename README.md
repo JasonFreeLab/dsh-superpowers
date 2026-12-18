@@ -6,7 +6,7 @@ English | [中文](README.zh.md)
 
 A [DSH](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek Harness) port of [obra/superpowers](https://github.com/obra/superpowers) — the full multi-agent software-development methodology, available out of the box as native DSH skills.
 
-> Ported from upstream [obra/superpowers](https://github.com/obra/superpowers) (v7.1.0, by Jesse Vincent / Prime Radiant), targeting DSH 0.3.0-rc.3. Skill content is taken directly from upstream and mapped onto the DSH toolset.
+> Ported from upstream [obra/superpowers](https://github.com/obra/superpowers) (v7.1.0, by Jesse Vincent / Prime Radiant), targeting DSH 0.3.0-rc.4. Skill content is taken directly from upstream and mapped onto the DSH toolset.
 
 ## Table of Contents
 

@@ -47,7 +47,7 @@ e.g. `/superpower-brainstorming`.
 > `working_directory` was removed in DSH 0.2.2-rc.3; only Host operations move
 > a Session's directory. `create_worktree` was replaced by `enter_worktree`.
 
-## DSH 0.3.0-rc.3 notes
+## DSH 0.3.0-rc.4 notes
 
 - **Subagents are addressed by name.** `subagent` / `subagent_fork` accept an
   optional `name` and return `started subagent <name>`; `list_agents` returns

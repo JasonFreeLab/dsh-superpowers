@@ -6,7 +6,7 @@
 
 [obra/superpowers](https://github.com/obra/superpowers) 的 [DSH](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek Harness）移植版 —— 把完整的多智能体软件开发方法论以**原生 DSH 技能**形式开箱即用。
 
-> 移植自上游 [obra/superpowers](https://github.com/obra/superpowers)（v7.1.0，作者 Jesse Vincent / Prime Radiant），面向 DSH 0.3.0-rc.3。技能内容直接取自上游，并映射到 DSH 工具集。
+> 移植自上游 [obra/superpowers](https://github.com/obra/superpowers)（v7.1.0，作者 Jesse Vincent / Prime Radiant），面向 DSH 0.3.0-rc.4。技能内容直接取自上游，并映射到 DSH 工具集。
 
 ## 目录
 
