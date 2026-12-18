@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.5.1...v0.5.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** support DSH 0.3.0-rc.4 ([23c3630](https://github.com/JasonFreeLab/dsh-superpowers/commit/23c363023ac642ed09ad7a2159d5b39ad311f7fa))
+
 ## [0.5.1](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.5.0...v0.5.1) (2026-12-17)
 
 
