@@ -83,10 +83,11 @@ with all completed turns so far) rather than receiving a fresh, constructed
 context.
 
 **Fan-out at scale:** when you have many independent items (an audit across
-many files, a migration, multi-angle research), the `workflow` tool is the
-fan-out alternative: write a script that runs the fan-out across many
-subagents with phases and structured results, instead of issuing dispatch
-after dispatch by hand.
+many files, a migration, multi-angle research), issue the independent
+`subagent` dispatches together in one message (DSH runs them concurrently
+up to the capacity `list_agents` reports) and collect the results as they
+settle. Each subagent returns its final assistant output; ask in the prompt
+for the exact shape you need and validate it yourself.
 
 ### 4. Review and Integrate
 

@@ -43,14 +43,14 @@
     "yaml": "^2.4.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.2.1",
-    "@deepseek-ai/dsh-skill": "^0.3.0-rc.4",
-    "@deepseek-ai/schemastery": "^3.20.1"
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-skill": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.21.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.2.1",
-    "@deepseek-ai/dsh-skill": "^0.3.0-rc.4",
-    "@deepseek-ai/schemastery": "^3.20.1",
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-skill": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.21.0",
     "typescript": "^5.6.0",
     "@types/node": "^24.19.5"
   },
@@ -68,7 +68,7 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "keywords": [
     "dsh",

@@ -186,8 +186,7 @@ default to `false`, so `subagent` and `subagent_fork` expose no
 `provider`/`model` arguments until the host enables them. When enabled,
 discover routes with `list_subagent_models`, then pass `provider` + `model`
 (and optionally `reasoning_effort`); an effort-only override is rejected —
-`provider` and `model` must be supplied together. The `workflow` tool's
-`agent()` also accepts `provider`/`model` overrides. Where none of that is
+`provider` and `model` must be supplied together. Where none of that is
 available, pin the tier through session or profile configuration and keep
 the role tiering above; for escalation rounds, re-dispatch on a stronger
 tier once it is configured.

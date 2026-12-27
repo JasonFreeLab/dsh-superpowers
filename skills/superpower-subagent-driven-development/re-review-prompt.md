@@ -107,9 +107,7 @@ subagent:
   `provider`/`model` arguments and the child inherits the session route.
   When the host enables them, pass `provider` + `model` (and optionally
   `reasoning_effort`) after `list_subagent_models`; an effort-only override
-  is rejected. Otherwise set the tier via session or profile configuration,
-  or pin it per agent with the `workflow` tool's `agent()` `provider`/`model`
-  overrides.)
+  is rejected. Otherwise set the tier via session or profile configuration.)
 - `[BRIEF_FILE]` — the task brief file (the path the inline task-brief
   helper in SKILL.md printed, from inside the git working tree you're
   executing in; same file the implementer worked from)

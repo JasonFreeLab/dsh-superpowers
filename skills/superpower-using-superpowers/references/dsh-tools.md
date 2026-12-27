@@ -20,8 +20,9 @@ e.g. `/superpower-brainstorming`.
 | Glob | `glob` |
 | Grep | `grep` |
 | TodoWrite | `todo_write` (send the ENTIRE list every call) |
-| Task (spawn subagent) | `subagent` (background by default; `run_in_background:false` waits); optional `name` |
+| Task (spawn subagent) | `subagent` (background by default; `run_in_background:false` waits); optional `name`, `agent_preset`, model route |
 | Task (context-inheriting subagent) | `subagent_fork` |
+| External subagent providers | `subagent_claude_code` / `subagent_codex` when those bundles are installed in the profile |
 | Task control (list / message / interrupt / wait) | `list_agents` / `send_message` / `interrupt_agent` / `wait_agent` |
 | Independent session control | `session_send_message` (only when the user explicitly asks to message another session) |
 | Worktree | `enter_worktree` / `exit_worktree` (experimental worktree bundle; else `git worktree`) |
@@ -33,9 +34,9 @@ e.g. `/superpower-brainstorming`.
 | Read an image file | `read_image` |
 | Search session history | `session_search` / `session_trace` / `session_event_search` / `session_event_read` / `session_event_trace` |
 | Timeline (task tree) | `timeline_tree` / `timeline_tasks` / `timeline_read` / `timeline_pull` / `timeline_reply` |
-| Run a task to completion in one context | `ralph` (DSH task-completion loop) |
 | Persistent terminal | `terminal_open` / `terminal_send` / `terminal_read` / `terminal_list` / `terminal_signal` / `terminal_close` (terminal bundle) |
 | Inspect Host plugins/services/tools | `cordis_inspect` |
+| Manage profile plugins and bundles | `plugin_manager` (list, install, enable/disable, version exemptions) |
 | Background job monitor | `job_output` / `job_list` / `job_kill` |
 | Machine selection (execution host) | `list_host` |
 | NotebookEdit | n/a (use read/write/edit) |
@@ -46,8 +47,11 @@ e.g. `/superpower-brainstorming`.
 > fetch tool is `web_fetch`.
 > `working_directory` was removed in DSH 0.2.2-rc.3; only Host operations move
 > a Session's directory. `create_worktree` was replaced by `enter_worktree`.
+> `workflow` and `ralph` were removed in DSH 0.4.0-rc.1; delegate with the
+> `subagent` tools instead, and orchestrate a fan-out with parallel `subagent`
+> dispatches plus `list_agents` / `wait_agent`.
 
-## DSH 0.3.0-rc.4 notes
+## DSH 0.4.0-rc.1 notes
 
 - **Subagents are addressed by name.** `subagent` / `subagent_fork` accept an
   optional `name` and return `started subagent <name>`; `list_agents` returns
@@ -55,6 +59,13 @@ e.g. `/superpower-brainstorming`.
   `{ name, status, description? }`. Continue with
   `send_message({ agent, message })` and stop with
   `interrupt_agent({ agent })` — `agent_id` no longer validates.
+- **A subagent returns its final assistant output.** There is no
+  `outputSchema` / `structured` result any more: the completion notice
+  carries the closing text, and a caller that needs a structured artifact
+  validates that file or output itself. A task-specific instruction in the
+  prompt is how you ask for a shape (e.g. "return findings as `path:line`").
+- **Ralph and Workflow are gone.** `ralph` and `workflow` no longer exist in
+  0.4.0-rc.1; existing Sessions still show their old tool calls.
 - **`interrupt_agent` is off in built-in presets.** The base bundle and the
   Web `standard` / `cordis` / `ptc` presets set `config.interrupt: false`;
   messaging, discovery, and runtime-context waiting still work.
@@ -72,12 +83,13 @@ e.g. `/superpower-brainstorming`.
   argument and the child inherits the session route. When the host enables
   them, the tools accept `provider` + `model` (and `reasoning_effort`; an
   effort-only override is rejected), discovered with `list_subagent_models`.
+  `agent_preset` selects a preset for the child when the host offers presets.
 - `list_agents` / `send_message` / `interrupt_agent` / `wait_agent` — reconcile
   live children, continue a settled child's conversation, wait for input, or
   stop one
-- `workflow` — scripted multi-agent orchestration: `agent(prompt, { schema })`
-  for schema-validated results, plus `pipeline` and `parallel`. This is the DSH
-  path for structured subagent findings and for deterministic fan-out.
+- `subagent_claude_code` / `subagent_codex` — optional external subagent
+  providers, available when their bundles are installed in the profile
+- `plugin_manager` — list and manage profile plugins and bundles
 - `apply_patch` — apply a multi-file unified-diff patch in one call
 - `todo_write` — task tracking (send the ENTIRE list every call)
 - `create_goal` / `get_goal` / `update_goal` — persisted long-running goals
@@ -87,8 +99,6 @@ e.g. `/superpower-brainstorming`.
 - `enter_worktree` / `exit_worktree` — create or enter an isolated worktree
   and return to the source checkout (experimental worktree bundle)
 - `terminal_open` and friends — persistent terminals the user can watch
-- `ralph` — run a task to completion within one context, for work that would
-  otherwise need repeated turns
 - `session_search` and friends — query prior sessions and events as evidence
 - `session_send_message` — message an independent session (only when the user
   explicitly asks)
