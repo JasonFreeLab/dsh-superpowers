@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.5.2...v0.6.0) (2026-12-27)
+
+
+### Features
+
+* **skills:** support DSH 0.4.0-rc.1 without the workflow tool ([b76ecea](https://github.com/JasonFreeLab/dsh-superpowers/commit/b76ecea480d2f1015366e156d8ce8d894e8418be))
+
 ## [0.5.2](https://github.com/JasonFreeLab/dsh-superpowers/compare/v0.5.1...v0.5.2) (2026-12-18)
 
 
